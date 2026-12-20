@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -2757,6 +2758,10 @@ func (s *System) resetMatchData(forceDestroy bool) {
 		if len(p) > 0 {
 			sys.clearPlayerAssets(i, forceDestroy)
 		}
+	}
+	if forceDestroy {
+		runtime.GC()
+		debug.FreeOSMemory()
 	}
 }
 
