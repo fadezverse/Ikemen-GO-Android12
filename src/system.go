@@ -2769,11 +2769,9 @@ func (s *System) resetMatchData(forceDestroy bool) {
 			sys.clearPlayerAssets(i, forceDestroy)
 		}
 	}
-	if forceDestroy {
-		runtime.GC()
-		runtime.GC()
-		debug.FreeOSMemory()
-	}
+	runtime.GC()
+	runtime.GC()
+	debug.FreeOSMemory()
 }
 
 func (s *System) charUpdate() {
