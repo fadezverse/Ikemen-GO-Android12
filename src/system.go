@@ -28,6 +28,11 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
+func init() {
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(1100 << 20)
+}
+
 const (
 	MaxSimul        = 4
 	MaxAttachedChar = 4
@@ -214,6 +219,11 @@ var sys = System{
 }
 
 type TeamMode int32
+
+func init() {
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(1100 << 20)
+}
 
 const (
 	TM_Single TeamMode = iota
@@ -2761,6 +2771,7 @@ func (s *System) resetMatchData(forceDestroy bool) {
 	}
 	if forceDestroy {
 		runtime.GC()
+		runtime.GC()
 		debug.FreeOSMemory()
 	}
 }
@@ -4996,6 +5007,11 @@ type Select struct {
 
 type PreloadState int32
 
+func init() {
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(1100 << 20)
+}
+
 const (
 	PS_Idle PreloadState = iota
 	PS_Queued
@@ -5018,6 +5034,11 @@ func (ps PreloadState) String() string {
 		// return "error"
 	}
 	return "idle"
+}
+
+func init() {
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(1100 << 20)
 }
 
 const (
@@ -6059,6 +6080,11 @@ func (s *Select) ClearSelected() {
 }
 
 type LoaderState int32
+
+func init() {
+	debug.SetGCPercent(50)
+	debug.SetMemoryLimit(1100 << 20)
+}
 
 const (
 	LS_NotYet LoaderState = iota
