@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -3032,6 +3033,10 @@ func systemScriptInit(l *lua.LState) {
 			if sys.loader.state == LS_Loading {
 				sys.loader.reset()
 			}
+			sys.dropCanceledLoadData()
+			runtime.GC()
+			runtime.GC()
+			debug.FreeOSMemory()
 		}()
 		sys.keyString = ""
 		sys.keyInput = KeyUnknown
