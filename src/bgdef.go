@@ -34,6 +34,12 @@ type BGDef struct {
 	modelOffset  [3]float32
 	modelRotate  [3]float32
 	modelScale   [3]float32
+	hasCam       bool
+	camProj      mgl.Mat4
+	camView      mgl.Mat4
+	camVP        mgl.Mat4
+	camEye       [3]float32
+	camK         float32
 }
 
 func newBGDef(def string) *BGDef {
@@ -386,13 +392,17 @@ func (s *BGDef) draw(layer int32, x, y, scl float32, transform *bgDrawTransform)
 	if s.model != nil && s.sceneNumber >= 0 {
 		drawFOV := s.fov * math.Pi / 180
 		outlineConst := float32(0.003 * math.Tan(float64(drawFOV)))
-		proj := gfx.PerspectiveProjectionMatrix(drawFOV, float32(sys.scrrect[2])/float32(sys.scrrect[3]), s.near, s.far)
-		view := mgl.Translate3D(s.modelOffset[0], s.modelOffset[1], s.modelOffset[2])
-		view = view.Mul4(mgl.HomogRotate3DX(s.modelRotate[0]))
-		view = view.Mul4(mgl.HomogRotate3DY(s.modelRotate[1]))
-		view = view.Mul4(mgl.HomogRotate3DZ(s.modelRotate[2]))
-		view = view.Mul4(mgl.Scale3D(s.modelScale[0], s.modelScale[1], s.modelScale[2]))
-		s.model.draw(1, int(s.sceneNumber), int(layer), 0, s.modelOffset, proj, view, proj.Mul4(view), outlineConst)
+		if s.hasCam {
+			s.model.draw(1, int(s.sceneNumber), int(layer), 0, s.camEye, s.camProj, s.camView, s.camVP, outlineConst)
+		} else {
+			proj := gfx.PerspectiveProjectionMatrix(drawFOV, float32(sys.scrrect[2])/float32(sys.scrrect[3]), s.near, s.far)
+			view := mgl.Translate3D(s.modelOffset[0], s.modelOffset[1], s.modelOffset[2])
+			view = view.Mul4(mgl.HomogRotate3DX(s.modelRotate[0]))
+			view = view.Mul4(mgl.HomogRotate3DY(s.modelRotate[1]))
+			view = view.Mul4(mgl.HomogRotate3DZ(s.modelRotate[2]))
+			view = view.Mul4(mgl.Scale3D(s.modelScale[0], s.modelScale[1], s.modelScale[2]))
+			s.model.draw(1, int(s.sceneNumber), int(layer), 0, s.modelOffset, proj, view, proj.Mul4(view), outlineConst)
+		}
 	}
 
 	pos := [2]float32{x, y}

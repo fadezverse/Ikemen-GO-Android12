@@ -11075,6 +11075,7 @@ func triggerFunctions(l *lua.LState) {
 		l.Push(ln)
 		return 1
 	})
+	registerIkemenLab3D(l)
 }
 
 // Builds the retry prompt shown when RetryLoadOnError is enabled

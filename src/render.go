@@ -926,7 +926,12 @@ func RenderSprite(rp RenderParams) {
 	}
 
 	proj := gfx.OrthographicProjectionMatrix(0, float32(sys.scrrect[2]), 0, float32(sys.scrrect[3]), -65535, 65535)
-	modelview := mgl.Translate3D(0, float32(sys.scrrect[3]), 0)
+	var depthZ float32
+	useDepth := spriteDrawDepth > 0 && spriteDrawDepth < 1
+	if useDepth {
+		depthZ = -(spriteDrawDepth*2 - 1) * 65535
+	}
+	modelview := mgl.Translate3D(0, float32(sys.scrrect[3]), depthZ)
 
 	// Heavy state change
 	// Because renderWithBlending() sometimes needs 2 passes, we'll do most of the setup outside of render()
@@ -988,7 +993,21 @@ func RenderSprite(rp RenderParams) {
 		renderSpriteQuad(modelview, rp)
 	}
 
+	if useDepth {
+		if dr, ok := gfx.(depthTestRenderer); ok {
+			dr.SetDepthTest(true)
+			dr.SetDepthMask(false)
+		}
+	}
+
 	renderWithBlending(renderPass, rp.blendMode, rp.blendAlpha, rp.paltex == nil, &spfx, rp.paltex == nil)
+
+	if useDepth {
+		if dr, ok := gfx.(depthTestRenderer); ok {
+			dr.SetDepthTest(false)
+			dr.SetDepthMask(true)
+		}
+	}
 
 	gfx.DisableScissor()
 }

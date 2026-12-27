@@ -2219,6 +2219,7 @@ type Anim struct {
 	vel              [2]float32
 	maxDist          [2]float32
 	facing           float32
+	depth            float32
 	lastUpdateFrame  int32
 	// initial, unscaled values
 	offsetInit   [2]float32
@@ -2610,10 +2611,13 @@ func (a *Anim) Draw(ln int16) {
 
 	// Fractional centering, matching the fractional offsetX (#1615, #3799)
 	window := a.drawWindow()
+	prevDepth := spriteDrawDepth
+	spriteDrawDepth = a.depth
 	a.anim.Draw(&window, a.x+a.vel[0]-xsoffset+(sys.gameWidth-320)/2,
 		a.y+a.vel[1]+sys.gameHeight-240, 1, 1, xscl, xscl, a.yscl,
 		xshear, a.rot, 0, [2]float32{0, 0}, a.palfx, a.facing, [2]float32{1, 1},
 		a.projection, a.fLength, false, CustomShaderRenderData{})
+	spriteDrawDepth = prevDepth
 }
 
 func (a *Anim) Reset() {
