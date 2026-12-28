@@ -122,33 +122,47 @@ type arenaModeConfig struct {
 	terrain  *TerrainMap
 }
 
+func arenaGroundY(c *Char) float32 {
+	if !arenaCfg.active || arenaCfg.terrain == nil || c == nil || !c.isPlayerType() || c.localscl <= 0 {
+		return 0
+	}
+	h, ok := arenaCfg.terrain.heightAt(c.pos[0]*c.localscl, c.pos[2]*c.localscl)
+	if !ok || h <= 0 {
+		return 0
+	}
+	// In IKEMEN GO, negative Y is upward elevation above ground (0)
+	return -h / c.localscl
+}
+
 func clampArenaFloor(c *Char, x, z float32) (float32, float32) {
-	if !arenaCfg.active || !arenaCfg.walls || c == nil || !c.isPlayerType() || c.localscl <= 0 {
+	if !arenaCfg.active || c == nil || !c.isPlayerType() || c.localscl <= 0 {
 		return x, z
 	}
 	wx := x * c.localscl
 	wz := z * c.localscl
-	if arenaCfg.circle && arenaCfg.radius > 0 {
-		d2 := wx*wx + wz*wz
-		r2 := arenaCfg.radius * arenaCfg.radius
-		if d2 > r2 && d2 > 0.0001 {
-			scale := arenaCfg.radius / float32(math.Sqrt(float64(d2)))
-			wx *= scale
-			wz *= scale
-		}
-	} else {
-		if arenaCfg.xMax > arenaCfg.xMin {
-			if wx < arenaCfg.xMin {
-				wx = arenaCfg.xMin
-			} else if wx > arenaCfg.xMax {
-				wx = arenaCfg.xMax
+	if arenaCfg.walls {
+		if arenaCfg.circle && arenaCfg.radius > 0 {
+			d2 := wx*wx + wz*wz
+			r2 := arenaCfg.radius * arenaCfg.radius
+			if d2 > r2 && d2 > 0.0001 {
+				scale := arenaCfg.radius / float32(math.Sqrt(float64(d2)))
+				wx *= scale
+				wz *= scale
 			}
-		}
-		if arenaCfg.zBack > 0 || arenaCfg.zFront > 0 {
-			if wz < -arenaCfg.zBack {
-				wz = -arenaCfg.zBack
-			} else if wz > arenaCfg.zFront {
-				wz = arenaCfg.zFront
+		} else {
+			if arenaCfg.xMax > arenaCfg.xMin {
+				if wx < arenaCfg.xMin {
+					wx = arenaCfg.xMin
+				} else if wx > arenaCfg.xMax {
+					wx = arenaCfg.xMax
+				}
+			}
+			if arenaCfg.zBack > 0 || arenaCfg.zFront > 0 {
+				if wz < -arenaCfg.zBack {
+					wz = -arenaCfg.zBack
+				} else if wz > arenaCfg.zFront {
+					wz = arenaCfg.zFront
+				}
 			}
 		}
 	}
@@ -157,8 +171,9 @@ func clampArenaFloor(c *Char, x, z float32) (float32, float32) {
 		if !valid {
 			return c.pos[0], c.pos[2]
 		}
-		curH, curValid := arenaCfg.terrain.heightAt(c.pos[0]*c.localscl, c.pos[2]*c.localscl)
-		if curValid && h > curH+32 {
+		// Allow jumping onto elevated rooftops/buildings when fighter altitude (-pos[1]*localscl) reaches within stepUp (24 units)!
+		fighterAlt := -c.pos[1] * c.localscl
+		if h > fighterAlt+24 {
 			return c.pos[0], c.pos[2]
 		}
 	}
@@ -434,9 +449,12 @@ func registerIkemenLab3D(l *lua.LState) {
 			if bv := tbl.RawGetString("brawl"); bv != lua.LNil && lua.LVAsBool(bv) {
 				arenaCfg.brawl = true
 				if bt, ok := bv.(*lua.LTable); ok && arenaCfg.terrain == nil {
-					if tv := bt.RawGetString("terrain"); tv.Type() == lua.LTString {
-						if ter, err := loadTerrainMap(tv.String()); err == nil {
-							arenaCfg.terrain = ter
+					for _, key := range []string{"stage", "terrain"} {
+						if tv := bt.RawGetString(key); tv.Type() == lua.LTString {
+							if ter, err := loadTerrainMap(tv.String()); err == nil {
+								arenaCfg.terrain = ter
+								break
+							}
 						}
 					}
 				}

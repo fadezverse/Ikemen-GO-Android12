@@ -7954,6 +7954,15 @@ func (c *Char) setPosX(x float32, all bool) {
 }
 
 func (c *Char) setPosY(y float32, all bool) {
+	if arenaCfg.active && arenaCfg.terrain != nil && c.isPlayerType() {
+		floorY := arenaGroundY(c)
+		if y > floorY {
+			y = floorY
+			if c.vel[1] > 0 {
+				c.vel[1] = 0
+			}
+		}
+	}
 	// Y distance is also factored into enemy near lists
 	if c.pos[1] != y {
 		if c.isPlayerType() {
