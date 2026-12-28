@@ -102,10 +102,33 @@ func (t *TerrainMap) heightAt(x, z float32) (float32, bool) {
 	return h00, true
 }
 
+type arenaModeConfig struct {
+	active   bool
+	brawl    bool
+	pitch    float32
+	yaw      float32
+	camDist  float32
+	fov      float32
+	minZoom  float32
+	maxZoom  float32
+	ringOut  bool
+	walls    bool
+	xMin     float32
+	xMax     float32
+	zBack    float32
+	zFront   float32
+}
+
 var (
 	spriteDrawDepth float32
-	arenaFreeActive bool
-	arenaBrawlOn    bool
+	arenaCfg        = arenaModeConfig{
+		pitch:   24,
+		yaw:     0,
+		camDist: 2.0,
+		minZoom: 0.45,
+		maxZoom: 1.0,
+		walls:   true,
+	}
 )
 
 type depthTestRenderer interface {
@@ -291,24 +314,91 @@ func registerIkemenLab3D(l *lua.LState) {
 		return 1
 	})
 
+	// ArenaFree / ArenaBrawl engine bindings:
+	// Accepts both setArenaMode(bool, paramsTable) and setArenaMode(paramsTable)
 	luaRegister(l, "setArenaMode", func(*lua.LState) int {
-		if l.GetTop() >= 1 && l.Get(1).Type() == lua.LTTable {
-			t := l.CheckTable(1)
-			arenaFreeActive = lua.LVAsBool(t.RawGetString("free"))
-			brawlVal := t.RawGetString("brawl")
-			arenaBrawlOn = brawlVal != lua.LNil && lua.LVAsBool(brawlVal)
+		top := l.GetTop()
+		if top == 0 {
+			arenaCfg.active = false
+			arenaCfg.brawl = false
+			return 0
+		}
+		var tbl *lua.LTable
+		if l.Get(1).Type() == lua.LTBool {
+			arenaCfg.active = lua.LVAsBool(l.Get(1))
+			if top >= 2 && l.Get(2).Type() == lua.LTTable {
+				tbl = l.CheckTable(2)
+			}
+		} else if l.Get(1).Type() == lua.LTTable {
+			tbl = l.CheckTable(1)
+			arenaCfg.active = lua.LVAsBool(tbl.RawGetString("free"))
 		} else {
-			arenaFreeActive = false
-			arenaBrawlOn = false
+			arenaCfg.active = false
+		}
+		if !arenaCfg.active {
+			arenaCfg.brawl = false
+			return 0
+		}
+		// Reset defaults before reading table overrides
+		arenaCfg.brawl = false
+		arenaCfg.pitch = 24
+		arenaCfg.yaw = 0
+		arenaCfg.camDist = 2.0
+		arenaCfg.fov = 0
+		arenaCfg.minZoom = 0.45
+		arenaCfg.maxZoom = 1.0
+		arenaCfg.ringOut = false
+		arenaCfg.walls = true
+		if tbl != nil {
+			getNum := func(k string, def float32) float32 {
+				v := tbl.RawGetString(k)
+				if n, ok := v.(lua.LNumber); ok {
+					return float32(n)
+				}
+				return def
+			}
+			arenaCfg.pitch = getNum("pitch", 24)
+			arenaCfg.yaw = getNum("yaw", 0)
+			arenaCfg.camDist = getNum("camDist", 2.0)
+			arenaCfg.fov = getNum("fov", 0)
+			arenaCfg.minZoom = getNum("minZoom", 0.45)
+			arenaCfg.maxZoom = getNum("maxZoom", 1.0)
+			arenaCfg.xMin = getNum("xMin", -260)
+			arenaCfg.xMax = getNum("xMax", 260)
+			arenaCfg.zBack = getNum("zBack", 95)
+			arenaCfg.zFront = getNum("zFront", 75)
+			if v := tbl.RawGetString("ringOut"); v != lua.LNil {
+				arenaCfg.ringOut = lua.LVAsBool(v)
+			}
+			if v := tbl.RawGetString("walls"); v != lua.LNil {
+				arenaCfg.walls = lua.LVAsBool(v)
+			}
+			if bv := tbl.RawGetString("brawl"); bv != lua.LNil && lua.LVAsBool(bv) {
+				arenaCfg.brawl = true
+			}
+		}
+		// Clamp yaw to [-35, 35] degrees so 3D stages never expose unmodeled back-wall voids
+		if arenaCfg.yaw < -35 {
+			arenaCfg.yaw = -35
+		} else if arenaCfg.yaw > 35 {
+			arenaCfg.yaw = 35
+		}
+		if arenaCfg.pitch < 0 {
+			arenaCfg.pitch = 0
+		} else if arenaCfg.pitch > 50 {
+			arenaCfg.pitch = 50
 		}
 		return 0
 	})
 
 	luaRegister(l, "arenaInfo", func(*lua.LState) int {
 		tbl := l.NewTable()
-		tbl.RawSetString("active", lua.LBool(arenaFreeActive))
-		tbl.RawSetString("free", lua.LBool(arenaFreeActive))
-		tbl.RawSetString("brawl", lua.LBool(arenaBrawlOn))
+		tbl.RawSetString("active", lua.LBool(arenaCfg.active))
+		tbl.RawSetString("free", lua.LBool(arenaCfg.active))
+		tbl.RawSetString("brawl", lua.LBool(arenaCfg.brawl))
+		tbl.RawSetString("pitch", lua.LNumber(arenaCfg.pitch))
+		tbl.RawSetString("yaw", lua.LNumber(arenaCfg.yaw))
+		tbl.RawSetString("camDist", lua.LNumber(arenaCfg.camDist))
 		l.Push(tbl)
 		return 1
 	})

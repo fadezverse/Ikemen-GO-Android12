@@ -2375,11 +2375,32 @@ func (s *Stage) drawModel(pos [2]float32, yofs float32, scl float32, layerNumber
 	proj = proj.Mul4(mgl.Translate3D(0, (sys.cam.yshift * scl), 0))
 	proj = proj.Mul4(gfx.PerspectiveProjectionMatrix(drawFOV, gameAspect, s.stageCamera.near, s.stageCamera.far))
 	view := mgl.Ident4()
-	view = view.Mul4(mgl.Translate3D(offset[0], offset[1], offset[2]))
-	view = view.Mul4(mgl.HomogRotate3DX(rotation[0]))
-	view = view.Mul4(mgl.HomogRotate3DY(rotation[1]))
-	view = view.Mul4(mgl.HomogRotate3DZ(rotation[2]))
-	view = view.Mul4(mgl.Scale3D(scale[0], scale[1], scale[2]))
+	if arenaCfg.active {
+		// Apply native Arena Free / Arena Brawl 3D tilted camera (pitch, yaw, dolly camDist)
+		distMul := arenaCfg.camDist
+		if distMul < 0.8 {
+			distMul = 1.0
+		}
+		if arenaCfg.brawl && distMul < 1.35 {
+			distMul = 1.35
+		}
+		pitchRad := arenaCfg.pitch * math.Pi / 180.0
+		yawRad := arenaCfg.yaw * math.Pi / 180.0
+		// Pull camera slightly back & tilt downward over the arena floor (Power Stone / Smash 3D angle)
+		camZ := offset[2] * (0.75 + 0.25*distMul)
+		camY := offset[1] - float32(math.Sin(float64(pitchRad)))*float32(math.Abs(float64(camZ)))*0.32
+		view = view.Mul4(mgl.Translate3D(offset[0], camY, camZ))
+		view = view.Mul4(mgl.HomogRotate3DX(rotation[0] + pitchRad*0.55))
+		view = view.Mul4(mgl.HomogRotate3DY(rotation[1] + yawRad))
+		view = view.Mul4(mgl.HomogRotate3DZ(rotation[2]))
+		view = view.Mul4(mgl.Scale3D(scale[0], scale[1], scale[2]))
+	} else {
+		view = view.Mul4(mgl.Translate3D(offset[0], offset[1], offset[2]))
+		view = view.Mul4(mgl.HomogRotate3DX(rotation[0]))
+		view = view.Mul4(mgl.HomogRotate3DY(rotation[1]))
+		view = view.Mul4(mgl.HomogRotate3DZ(rotation[2]))
+		view = view.Mul4(mgl.Scale3D(scale[0], scale[1], scale[2]))
+	}
 
 	if layerNumber == -1 {
 		s.model.calculateTextureTransform()
