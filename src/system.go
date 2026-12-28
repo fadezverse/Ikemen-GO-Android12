@@ -2184,6 +2184,21 @@ func (s *System) loadTime(start time.Time, str string, shell, console bool) {
 // Update Z scale
 // TODO: See if this still works correctly with Winmugen stages that scaled chars with Z
 func (s *System) updateZScale(pos, localscale float32) float32 {
+	if arenaCfg.active {
+		wz := pos * localscale
+		camD := arenaCfg.camDist
+		if camD < 1.0 {
+			camD = 1.0
+		}
+		denom := float32(480.0) * camD
+		scale := denom / (denom - wz)
+		if scale < 0.55 {
+			scale = 0.55
+		} else if scale > 1.45 {
+			scale = 1.45
+		}
+		return scale
+	}
 	topz := sys.stage.stageCamera.topz / localscale
 	botz := sys.stage.stageCamera.botz / localscale
 	scale := float32(1)
@@ -2199,11 +2214,27 @@ func (s *System) updateZScale(pos, localscale float32) float32 {
 }
 
 func (s *System) zEnabled() bool {
-	return s.zmin != s.zmax
+	return s.zmin != s.zmax || arenaCfg.active
 }
 
 // Convert X and Y drawing position to Z perspective
 func (s *System) drawposXYfromZ(inpos [2]float32, localscl, zpos, zscale float32) (outpos [2]float32) {
+	if arenaCfg.active {
+		dx := inpos[0] - s.cam.Pos[0]
+		wz := zpos * localscl
+		yawRad := float64(arenaCfg.yaw) * math.Pi / 180.0
+		cosY := float32(math.Cos(yawRad))
+		sinY := float32(math.Sin(yawRad))
+		rx := dx*cosY + wz*sinY
+		rz := -dx*sinY + wz*cosY
+		pitchSin := float32(math.Sin(float64(arenaCfg.pitch) * math.Pi / 180.0 * 0.55))
+		if pitchSin < 0.28 {
+			pitchSin = 0.28
+		}
+		outpos[0] = rx*zscale + s.cam.Pos[0]
+		outpos[1] = inpos[1]*zscale + rz*pitchSin
+		return
+	}
 	outpos[0] = (inpos[0]-s.cam.Pos[0])*zscale + s.cam.Pos[0]
 	outpos[1] = s.drawposYfromZ(inpos[1], localscl, zpos, zscale)
 	return
@@ -2216,6 +2247,13 @@ func (s *System) drawposYfromZ(y, localscl, zpos, zscale float32) float32 {
 // Convert Z logic position to Y drawing offset
 // This is separate from the above because shadows only need this part
 func (s *System) posZtoYoffset(zpos, localscl float32) float32 {
+	if arenaCfg.active {
+		pitchSin := float32(math.Sin(float64(arenaCfg.pitch) * math.Pi / 180.0 * 0.55))
+		if pitchSin < 0.28 {
+			pitchSin = 0.28
+		}
+		return zpos * localscl * pitchSin
+	}
 	return zpos * localscl * s.stage.stageCamera.depthtoscreen
 }
 
