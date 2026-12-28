@@ -7933,6 +7933,9 @@ func (c *Char) posReset() {
 }
 
 func (c *Char) setPosX(x float32, all bool) {
+	if arenaCfg.active && c.isPlayerType() {
+		x, _ = clampArenaFloor(c, x, c.pos[2])
+	}
 	// We do this because Mugen is very sensitive to enemy position changes
 	// Perhaps what it does is only calculate who "enemynear" is when the trigger is called?
 	// "P2" enemy reference is less sensitive than this however, and seems to update only once per frame
@@ -7967,6 +7970,9 @@ func (c *Char) setPosY(y float32, all bool) {
 }
 
 func (c *Char) setPosZ(z float32, all bool) {
+	if arenaCfg.active && c.isPlayerType() {
+		_, z = clampArenaFloor(c, c.pos[0], z)
+	}
 	// Z distance is also factored into enemy near lists
 	if c.pos[2] != z {
 		if c.isPlayerType() {

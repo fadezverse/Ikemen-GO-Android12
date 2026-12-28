@@ -113,10 +113,56 @@ type arenaModeConfig struct {
 	maxZoom  float32
 	ringOut  bool
 	walls    bool
+	circle   bool
+	radius   float32
 	xMin     float32
 	xMax     float32
 	zBack    float32
 	zFront   float32
+	terrain  *TerrainMap
+}
+
+func clampArenaFloor(c *Char, x, z float32) (float32, float32) {
+	if !arenaCfg.active || !arenaCfg.walls || c == nil || !c.isPlayerType() || c.localscl <= 0 {
+		return x, z
+	}
+	wx := x * c.localscl
+	wz := z * c.localscl
+	if arenaCfg.circle && arenaCfg.radius > 0 {
+		d2 := wx*wx + wz*wz
+		r2 := arenaCfg.radius * arenaCfg.radius
+		if d2 > r2 && d2 > 0.0001 {
+			scale := arenaCfg.radius / float32(math.Sqrt(float64(d2)))
+			wx *= scale
+			wz *= scale
+		}
+	} else {
+		if arenaCfg.xMax > arenaCfg.xMin {
+			if wx < arenaCfg.xMin {
+				wx = arenaCfg.xMin
+			} else if wx > arenaCfg.xMax {
+				wx = arenaCfg.xMax
+			}
+		}
+		if arenaCfg.zBack > 0 || arenaCfg.zFront > 0 {
+			if wz < -arenaCfg.zBack {
+				wz = -arenaCfg.zBack
+			} else if wz > arenaCfg.zFront {
+				wz = arenaCfg.zFront
+			}
+		}
+	}
+	if arenaCfg.terrain != nil {
+		h, valid := arenaCfg.terrain.heightAt(wx, wz)
+		if !valid {
+			return c.pos[0], c.pos[2]
+		}
+		curH, curValid := arenaCfg.terrain.heightAt(c.pos[0]*c.localscl, c.pos[2]*c.localscl)
+		if curValid && h > curH+32 {
+			return c.pos[0], c.pos[2]
+		}
+	}
+	return wx / c.localscl, wz / c.localscl
 }
 
 var (
@@ -349,6 +395,9 @@ func registerIkemenLab3D(l *lua.LState) {
 		arenaCfg.maxZoom = 1.0
 		arenaCfg.ringOut = false
 		arenaCfg.walls = true
+		arenaCfg.circle = false
+		arenaCfg.radius = 220
+		arenaCfg.terrain = nil
 		if tbl != nil {
 			getNum := func(k string, def float32) float32 {
 				v := tbl.RawGetString(k)
@@ -363,6 +412,7 @@ func registerIkemenLab3D(l *lua.LState) {
 			arenaCfg.fov = getNum("fov", 0)
 			arenaCfg.minZoom = getNum("minZoom", 0.45)
 			arenaCfg.maxZoom = getNum("maxZoom", 1.0)
+			arenaCfg.radius = getNum("radius", 220)
 			arenaCfg.xMin = getNum("xMin", -260)
 			arenaCfg.xMax = getNum("xMax", 260)
 			arenaCfg.zBack = getNum("zBack", 95)
@@ -373,8 +423,23 @@ func registerIkemenLab3D(l *lua.LState) {
 			if v := tbl.RawGetString("walls"); v != lua.LNil {
 				arenaCfg.walls = lua.LVAsBool(v)
 			}
+			if v := tbl.RawGetString("circle"); v != lua.LNil {
+				arenaCfg.circle = lua.LVAsBool(v)
+			}
+			if tv := tbl.RawGetString("terrain"); tv.Type() == lua.LTString {
+				if ter, err := loadTerrainMap(tv.String()); err == nil {
+					arenaCfg.terrain = ter
+				}
+			}
 			if bv := tbl.RawGetString("brawl"); bv != lua.LNil && lua.LVAsBool(bv) {
 				arenaCfg.brawl = true
+				if bt, ok := bv.(*lua.LTable); ok && arenaCfg.terrain == nil {
+					if tv := bt.RawGetString("terrain"); tv.Type() == lua.LTString {
+						if ter, err := loadTerrainMap(tv.String()); err == nil {
+							arenaCfg.terrain = ter
+						}
+					}
+				}
 			}
 		}
 		// Clamp yaw to [-35, 35] degrees so 3D stages never expose unmodeled back-wall voids
