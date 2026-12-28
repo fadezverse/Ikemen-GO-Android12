@@ -657,20 +657,20 @@ func registerMoveDemo(l *lua.LState) {
 			lh = 1080
 		}
 
-		// Map Lua rect (lw x lh) to physical screen scissor window
+		// Map Lua rect (lw x lh, top-down) to physical OpenGL screen scissor window (bottom-up Y)
 		sw := float32(sys.scrrect[2])
 		sh := float32(sys.scrrect[3])
-		wx := int32(dx / lw * sw)
-		wy := int32(dy / lh * sh)
+		wx := sys.scrrect[0] + int32(dx/lw*sw)
 		ww := int32(dw / lw * sw)
 		wh := int32(dh / lh * sh)
+		wy := sys.scrrect[1] + int32(sh) - int32((dy+dh)/lh*sh)
 		win := [4]int32{wx, wy, ww, wh}
 
-		// Training box background & floor strip
+		// Training box background & floor strip (OpenGL bottom-up: floor sits at wy..wy+floorH)
 		FillRect(win, 0x101628, [2]int32{255, 0}, nil)
 		floorH := wh / 5
-		FillRect([4]int32{wx, wy + wh - floorH, ww, floorH}, 0x1b2640, [2]int32{255, 0}, nil)
-		FillRect([4]int32{wx, wy + wh - floorH, ww, 3}, 0x3b82f6, [2]int32{255, 0}, nil)
+		FillRect([4]int32{wx, wy, ww, floorH}, 0x1b2640, [2]int32{255, 0}, nil)
+		FillRect([4]int32{wx, wy + floorH, ww, 3}, 0x3b82f6, [2]int32{255, 0}, nil)
 
 		// Advance animations smoothly (looping cleanly)
 		demoSt.tick++
@@ -686,15 +686,17 @@ func registerMoveDemo(l *lua.LState) {
 			demoSt.anim2.Action()
 		}
 
-		// Draw fighters in 320x240 game coordinates mapped to the DEMO box center
-		gx := (dx + dw*0.5) * (320.0 / lw)
-		gy := (dy + dh*0.80) * (240.0 / lh)
-		sep := demoSt.dist * 0.24
-		if sep < 18 {
-			sep = 18
+		// Draw fighters directly in sys.gameWidth x sys.gameHeight coordinates centered inside DEMO box
+		gw := float32(sys.gameWidth)
+		gh := float32(sys.gameHeight)
+		gx := (dx + dw*0.5) * (gw / lw)
+		gy := (dy + dh*0.80) * (gh / lh)
+		sep := demoSt.dist * (gw / 320.0) * 0.24
+		if sep < gw*0.05 {
+			sep = gw * 0.05
 		}
-		if sep > 42 {
-			sep = 42
+		if sep > gw*0.12 {
+			sep = gw * 0.12
 		}
 
 		drawCharAnim := func(pn int, a *Animation, px, py, facing float32) {
@@ -705,11 +707,11 @@ func registerMoveDemo(l *lua.LState) {
 			if c == nil {
 				return
 			}
-			scl := c.localscl * 0.85
+			scl := c.localscl * (gh / 240.0) * 0.38
 			if scl <= 0 {
 				scl = 0.85
 			}
-			a.Draw(&win, px+(sys.gameWidth-320)/2, py+sys.gameHeight-240, 1, 1, scl, scl, scl,
+			a.Draw(&win, px, py, 1, 1, scl, scl, scl,
 				0, Rotation{}, 0, [2]float32{0, 0}, nil, facing, [2]float32{1, 1},
 				0, 0, false, CustomShaderRenderData{})
 		}
