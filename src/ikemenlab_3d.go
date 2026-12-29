@@ -6,11 +6,34 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"runtime"
+	"runtime/debug"
 	"strings"
+	"time"
 
 	mgl "github.com/go-gl/mathgl/mgl32"
 	lua "github.com/yuin/gopher-lua"
 )
+
+func init() {
+	// Time Stone Go-level RAM Rewind for Android:
+	// Keep Go heap tight and proactively return idle pages to Android's kernel
+	// well before lmkd's ~3.6GB kill threshold.
+	debug.SetGCPercent(40)
+	debug.SetMemoryLimit(1800 << 20)
+	go func() {
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		var ms runtime.MemStats
+		for range ticker.C {
+			runtime.ReadMemStats(&ms)
+			idleUnreleased := int64(ms.HeapIdle) - int64(ms.HeapReleased)
+			if idleUnreleased > (96<<20) || ms.HeapAlloc > (1400<<20) {
+				debug.FreeOSMemory()
+			}
+		}
+	}()
+}
 
 // IkemenLab 3D Lobby & ArenaFree Android Engine Bindings
 // Provides: modelNew, bgCamera, bgProject, animSetDepth, terrainNew, terrainAt,
@@ -730,6 +753,14 @@ func registerMoveDemo(l *lua.LState) {
 			// P2 blue hurtbox
 			FillRect([4]int32{wx + 2*ww/3 - hbW/2, wy + wh - floorH - hbH, hbW, hbH}, 0x3b82f6, [2]int32{90, 255}, nil)
 		}
+		return 0
+	})
+
+	luaRegister(l, "ikMemTrim", func(*lua.LState) int {
+		runtime.GC()
+		debug.FreeOSMemory()
+		runtime.GC()
+		debug.FreeOSMemory()
 		return 0
 	})
 }
