@@ -1292,6 +1292,12 @@ drained:
 	}
 	s.stageList = make(map[int32]*Stage)
 	s.stageLoop = false
+	// Drain queued GPU texture frees (glDeleteTextures / vkDestroyImage) immediately
+	runtime.GC()
+	s.runMainThreadTask()
+	runtime.GC()
+	s.runMainThreadTask()
+	debug.FreeOSMemory()
 }
 
 func (s *System) loadCancel() {
@@ -2808,7 +2814,9 @@ func (s *System) resetMatchData(forceDestroy bool) {
 		}
 	}
 	runtime.GC()
+	s.runMainThreadTask()
 	runtime.GC()
+	s.runMainThreadTask()
 	debug.FreeOSMemory()
 }
 
