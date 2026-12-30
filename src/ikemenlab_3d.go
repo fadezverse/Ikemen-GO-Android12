@@ -758,8 +758,9 @@ func registerMoveDemo(l *lua.LState) {
 
 	luaRegister(l, "ikMemTrim", func(*lua.LState) int {
 		runtime.GC()
-		debug.FreeOSMemory()
+		sys.runMainThreadTask()
 		runtime.GC()
+		sys.runMainThreadTask()
 		debug.FreeOSMemory()
 		return 0
 	})
